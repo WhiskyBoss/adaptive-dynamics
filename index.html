@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>適應動力學與演化分支 Adaptive Dynamics</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#07140f;color:#e6f4ec;line-height:1.55}
+header{padding:28px 18px 10px;max-width:1120px;margin:auto}h1{margin:0;font-size:clamp(26px,5vw,44px)} .sub{color:#9fd8b4}
+main{max-width:1120px;margin:auto;padding:14px;display:grid;grid-template-columns:320px 1fr;gap:14px}@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:#0d2118;border:1px solid #1f4a33;border-radius:16px;padding:16px}label{display:block;margin:12px 0 4px;font-size:14px;color:#c8ecd4}
+input[type=range]{width:100%}button{background:#2f9e63;color:#fff;border:0;border-radius:10px;padding:9px 13px;margin:4px 3px;cursor:pointer;font-weight:700}
+button.alt{background:#173b28;color:#bff0d0;border:1px solid #2f9e63}canvas{width:100%;height:auto;background:#081a12;border-radius:12px;display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.stat{font-size:15px}.big{font-size:22px;font-weight:800;color:#7dffb0}.warn{color:#ffd479}footer{max-width:1120px;margin:auto;padding:18px;color:#8fb8a0;font-size:13px}
+code{background:#123324;padding:1px 5px;border-radius:5px}.val{float:right;color:#7dffb0;font-weight:700}
+</style></head><body>
+<header><h1>🧬 適應動力學與演化分支</h1><p class="sub">Adaptive Dynamics — 入侵適應度、成對可入侵圖（PIP）與奇異策略（教學模型）</p>
+<p>消費者以性狀 <code>x</code> 利用資源譜：承載量 <code>K(x)=K₀·exp(−x²/2σ<sub>K</sub>²)</code>（資源在 x=0 最豐富），
+競爭核 <code>α(x,y)=exp(−(x−y)²/2σ<sub>α</sub>²)</code>（性狀愈近、資源重疊愈高）。
+生態先達平衡（巢狀於演化分析之內）：單型居民 <code>N*(x)=K(x)</code>，稀有突變體 y 的入侵適應度
+<code>s<sub>x</sub>(y)=r[1−α(y,x)N*(x)/K(y)]</code>。s&gt;0 才能入侵。</p></header>
+<main>
+<section class="card"><h2>參數</h2>
+<label>資源譜寬 σ<sub>K</sub> <span class="val" id="vSK"></span></label><input id="sK" type="range" min="0.4" max="2.5" step="0.05" value="1">
+<label>競爭核寬 σ<sub>α</sub> <span class="val" id="vSA"></span></label><input id="sA" type="range" min="0.2" max="2.5" step="0.05" value="0.55">
+<label>內稟增長 r <span class="val" id="vR"></span></label><input id="r" type="range" min="0.2" max="2" step="0.05" value="1">
+<label>居民性狀 x <span class="val" id="vX"></span></label><input id="x" type="range" min="-2.5" max="2.5" step="0.05" value="0.8">
+<label>突變體性狀 y <span class="val" id="vY"></span></label><input id="y" type="range" min="-2.5" max="2.5" step="0.05" value="0.2">
+<div><button id="presetBranch">分支預設 σ<sub>α</sub>&lt;σ<sub>K</sub></button><button id="presetESS" class="alt">ESS 預設 σ<sub>α</sub>&gt;σ<sub>K</sub></button></div>
+<div><button id="runTraj">▶ 演化軌跡（canonical equation）</button></div>
+<p class="stat" id="stats"></p>
+<p>判讀：奇異策略 x*=0 處，選擇梯度 D(x)=−rx/σ<sub>K</sub>² 恆指向 0（收斂穩定）。
+若 σ<sub>α</sub>&lt;σ<sub>K</sub>，x* 是適應度<b>最低點</b>（頻率依賴的歧異選擇）→ 演化分支、兩型共存分化；
+若 σ<sub>α</sub>&gt;σ<sub>K</sub>，x* 是適應度最高點 → 演化穩定策略（ESS）。</p></section>
+<section>
+<div class="grid">
+<div class="card"><h2>成對可入侵圖 PIP</h2><canvas id="pip" width="460" height="460"></canvas>
+<p>橫軸居民 x、縱軸突變體 y；<span style="color:#52e88a">綠＝s&gt;0 可入侵</span>、<span style="color:#e86a6a">紅＝不可入侵</span>，白點為目前 (x,y)，對角線 s=0。</p></div>
+<div class="card"><h2>入侵適應度曲線 s<sub>x</sub>(y)</h2><canvas id="fit" width="460" height="300"></canvas>
+<h2>性狀演化軌跡</h2><canvas id="traj" width="460" height="220"></canvas>
+<p>藍線：單型沿 D(x) 趨向 x*；到達分支點後（若可分支）橘／紫兩型在雙型平衡下互相遠離（示意時間尺度）。</p></div>
+</div>
+<div class="card"><h2>雙型共存檢查</h2><p id="dimorph" class="stat"></p>
+<p>雙型平衡解線性方程組 N₁+α₁₂N₂=K(x₁)、α₂₁N₁+N₂=K(x₂)。兩者皆正 ⇔ 互相可入侵 ⇔ 受保護的二型共存。</p></div>
+</section></main>
+<footer>免責聲明：本頁為非營利教育用途之教學模型／示意模擬，採 Dieckmann–Doebeli 型高斯競爭核簡化，參數為範例值，不代表任何真實物種之預測。所有計算皆在本機瀏覽器進行。</footer>
+<script>
+"use strict";
+function K(x,p){return (p.K0||100)*Math.exp(-x*x/(2*p.sK*p.sK));}
+function alpha(x,y,p){var d=x-y;return Math.exp(-d*d/(2*p.sA*p.sA));}
+function equilibrium1(x,p){return K(x,p);}
+function invasionFitness(y,x,p){return p.r*(1-alpha(y,x,p)*equilibrium1(x,p)/K(y,p));}
+function selectionGradient(x,p){return -p.r*x/(p.sK*p.sK);} // ds/dy at y=x, analytic
+function fitnessSecondDerivative(x,p){ // d2s/dy2 at y=x
+  var E1=x/(p.sK*p.sK), E2=-1/(p.sA*p.sA)+1/(p.sK*p.sK);
+  return -p.r*(E1*E1+E2);}
+function classify(p){
+  var conv=-p.r/(p.sK*p.sK); // D'(x*)
+  var second=fitnessSecondDerivative(0,p);
+  var type = Math.abs(p.sA-p.sK)<1e-9 ? "neutral" : (second>0 ? "branching" : "ESS");
+  return {singular:0,convergenceDerivative:conv,convergenceStable:conv<0,secondDerivative:second,type:type,
+    label:type==="branching"?"演化分支點（收斂穩定、非 ESS）":type==="ESS"?"ESS（收斂穩定且演化穩定）":"中性邊界 σ_α=σ_K"};
+}
+function dimorphicEquilibrium(x1,x2,p){
+  var a=alpha(x1,x2,p),det=1-a*a;
+  if(Math.abs(det)<1e-12)return{N1:NaN,N2:NaN,coexist:false,det:det};
+  var N1=(K(x1,p)-a*K(x2,p))/det, N2=(K(x2,p)-a*K(x1,p))/det;
+  return{N1:N1,N2:N2,coexist:N1>0&&N2>0,det:det};}
+function mutualInvasibility(x1,x2,p){return invasionFitness(x2,x1,p)>0&&invasionFitness(x1,x2,p)>0;}
+function dimorphicFitness(z,x1,x2,p){var e=dimorphicEquilibrium(x1,x2,p);
+  return p.r*(1-(alpha(z,x1,p)*e.N1+alpha(z,x2,p)*e.N2)/K(z,p));}
+function dimorphicGradient(xi,x1,x2,p){var h=1e-5;
+  return (dimorphicFitness(xi+h,x1,x2,p)-dimorphicFitness(xi-h,x1,x2,p))/(2*h);}
+function canonicalTrajectory(x0,p,steps,dt){
+  steps=steps||400;dt=dt||0.05;var xs=[x0],x=x0;
+  for(var i=0;i<steps;i++){x+=dt*selectionGradient(x,p);xs.push(x);}
+  return xs;}
+function branchingTrajectory(p,steps,dt){
+  steps=steps||600;dt=dt||0.02;var x1=-0.08,x2=0.08,h1=[x1],h2=[x2];
+  for(var i=0;i<steps;i++){
+    var g1=dimorphicGradient(x1,x1,x2,p),g2=dimorphicGradient(x2,x1,x2,p);
+    x1+=dt*g1;x2+=dt*g2;h1.push(x1);h2.push(x2);}
+  return{x1:h1,x2:h2};}
+function pipSign(x,y,p){var s=invasionFitness(y,x,p);return s>1e-12?1:(s<-1e-12?-1:0);}
+
+var state={p:{sK:1,sA:0.55,r:1,K0:100},x:0.8,y:0.2,traj:null,branch:null};
+function $(id){return document.getElementById(id);}
+function ctx(id){var c=$(id);if(!c||!c.getContext)return null;try{return c.getContext("2d");}catch(e){return null;}}
+function readUI(){state.p.sK=+$("sK").value;state.p.sA=+$("sA").value;state.p.r=+$("r").value;
+  state.x=+$("x").value;state.y=+$("y").value;
+  $("vSK").textContent=state.p.sK.toFixed(2);$("vSA").textContent=state.p.sA.toFixed(2);
+  $("vR").textContent=state.p.r.toFixed(2);$("vX").textContent=state.x.toFixed(2);$("vY").textContent=state.y.toFixed(2);}
+function drawPIP(){var c=ctx("pip");if(!c)return;var W=460,H=460,L=2.6,n=92,cell=W/n;
+  for(var i=0;i<n;i++)for(var j=0;j<n;j++){
+    var x=-L+2*L*i/(n-1),y=L-2*L*j/(n-1),s=invasionFitness(y,x,state.p);
+    c.fillStyle=s>0?"rgba(46,204,113,"+(0.25+Math.min(0.75,Math.abs(s)))+")":"rgba(231,76,60,"+(0.2+Math.min(0.7,Math.abs(s)))+")";
+    c.fillRect(i*cell,j*cell,cell+1,cell+1);}
+  c.strokeStyle="#fff";c.beginPath();c.moveTo(0,H);c.lineTo(W,0);c.stroke();
+  var px=(state.x+L)/(2*L)*W,py=(L-state.y)/(2*L)*H;
+  c.fillStyle="#fff";c.beginPath();c.arc(px,py,6,0,7);c.fill();
+  c.fillStyle="#dff";c.font="13px sans-serif";c.fillText("居民 x →",W-80,H-8);c.fillText("突變體 y ↑",8,16);}
+function drawFit(){var c=ctx("fit");if(!c)return;var W=460,H=300,L=2.6;
+  c.clearRect(0,0,W,H);var vals=[],mn=1e9,mx=-1e9;
+  for(var i=0;i<=200;i++){var y=-L+2*L*i/200,s=invasionFitness(y,state.x,state.p);vals.push(s);mn=Math.min(mn,s);mx=Math.max(mx,s);}
+  mn=Math.min(mn,-0.1);mx=Math.max(mx,0.1);
+  var Y=function(s){return H-20-(s-mn)/(mx-mn)*(H-40);};
+  c.strokeStyle="#5a7";c.beginPath();c.moveTo(0,Y(0));c.lineTo(W,Y(0));c.stroke();
+  c.strokeStyle="#52e88a";c.lineWidth=2.5;c.beginPath();
+  vals.forEach(function(s,i){var px=i/200*W;i?c.lineTo(px,Y(s)):c.moveTo(px,Y(s));});c.stroke();c.lineWidth=1;
+  var rx=(state.x+L)/(2*L)*W;c.strokeStyle="#ffd479";c.beginPath();c.moveTo(rx,0);c.lineTo(rx,H);c.stroke();
+  c.fillStyle="#dff";c.font="13px sans-serif";c.fillText("y →（黃線：y=x，s=0）",8,16);}
+function drawTraj(){var c=ctx("traj");if(!c)return;var W=460,H=220,L=2.6;
+  c.clearRect(0,0,W,H);var Y=function(v){return H/2-v/L*(H/2-14);};
+  c.strokeStyle="#5a7";c.beginPath();c.moveTo(0,Y(0));c.lineTo(W,Y(0));c.stroke();
+  function line(arr,color){if(!arr||arr.length<2)return;c.strokeStyle=color;c.lineWidth=2.5;c.beginPath();
+    arr.forEach(function(v,i){var px=i/(arr.length-1)*W;i?c.lineTo(px,Y(v)):c.moveTo(px,Y(v));});c.stroke();c.lineWidth=1;}
+  line(state.traj,"#6ab8ff");
+  if(state.branch){line(state.branch.x1,"#ffb35c");line(state.branch.x2,"#d18cff");}
+  c.fillStyle="#dff";c.font="13px sans-serif";c.fillText("時間 →　性狀值",8,16);}
+function render(){readUI();var p=state.p,cl=classify(p),s=invasionFitness(state.y,state.x,p);
+  $("stats").innerHTML="居民平衡 N*(x) = <b>"+equilibrium1(state.x,p).toFixed(1)+"</b><br>"+
+   "入侵適應度 s<sub>x</sub>(y) = <span class='big'>"+s.toFixed(4)+"</span> "+(s>0?"✅ 可入侵":s<0?"⛔ 不可入侵":"（中性）")+"<br>"+
+   "選擇梯度 D(x) = "+selectionGradient(state.x,p).toFixed(4)+"<br>"+
+   "奇異策略 x* = 0：<b>"+cl.label+"</b><br>s″(x*) = "+cl.secondDerivative.toFixed(4)+
+   "（&gt;0 適應度最低點）";
+  var x1=Math.min(state.x,state.y),x2=Math.max(state.x,state.y),e=dimorphicEquilibrium(x1,x2,p);
+  $("dimorph").innerHTML="以目前 x、y 為兩型（"+x1.toFixed(2)+" / "+x2.toFixed(2)+"）：N₁*="+e.N1.toFixed(1)+
+   "、N₂*="+e.N2.toFixed(1)+"；互相可入侵：<b>"+(mutualInvasibility(x1,x2,p)?"是":"否")+"</b>；受保護共存：<b>"+(e.coexist?"是 ✅":"否")+"</b>";
+  drawPIP();drawFit();drawTraj();}
+["sK","sA","r","x","y"].forEach(function(id){$(id).addEventListener("input",render);});
+$("presetBranch").addEventListener("click",function(){$("sK").value=1;$("sA").value=0.55;render();});
+$("presetESS").addEventListener("click",function(){$("sK").value=0.7;$("sA").value=1.4;render();});
+$("runTraj").addEventListener("click",function(){readUI();
+  state.traj=canonicalTrajectory(state.x,state.p,400,0.05);
+  state.branch=classify(state.p).type==="branching"?branchingTrajectory(state.p,600,0.02):null;
+  drawTraj();});
+window.__app={K:K,alpha:alpha,equilibrium1:equilibrium1,invasionFitness:invasionFitness,
+ selectionGradient:selectionGradient,fitnessSecondDerivative:fitnessSecondDerivative,classify:classify,
+ dimorphicEquilibrium:dimorphicEquilibrium,mutualInvasibility:mutualInvasibility,
+ dimorphicFitness:dimorphicFitness,dimorphicGradient:dimorphicGradient,
+ canonicalTrajectory:canonicalTrajectory,branchingTrajectory:branchingTrajectory,pipSign:pipSign,state:state,render:render};
+render();
+</script></body></html>
